@@ -1,6 +1,6 @@
 [project]
 name = "agent-ready-lab"
-version = "0.1.0"
+version = "0.2.0"
 description = "로컬 실험실: 에이전트 연결 데모 쇼핑몰(MCP) + 에이전트 노출 진단(AEO)"
 readme = "README.md"
 requires-python = ">=3.11"

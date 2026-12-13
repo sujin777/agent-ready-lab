@@ -72,6 +72,10 @@ def build_server(data_dir: Path | None = None) -> MCPServer:
             agentlog.record(ddir, agent, tool, args, ok=False, note=str(e))
             return {"ok": False, "error": str(e)}
         agentlog.record(ddir, agent, tool, args, ok=True)
+        if tool == "prepare_checkout":
+            # 사람이 결재(확정)할 때 볼 수 있도록, 이 주문을 만든 에이전트 사용량을 주문에 붙인다.
+            activity = agentlog.activity_for_checkout(agentlog.read(ddir), agent)
+            store.attach_activity(result["order_id"], activity)
         return {"ok": True, "result": result}
 
     @server.tool(title="매장 정보")

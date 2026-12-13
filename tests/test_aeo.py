@@ -8,6 +8,14 @@ import pytest
 from agent_ready_lab.aeo import cli, providers
 from agent_ready_lab.aeo.core import Answer, QuestionSet, analyze, find_mentions
 
+FAKE_CLAUDE = """#!/bin/sh
+cat <<'JSON'
+{"type":"result","is_error":false,"result":"추천: 데모 러닝샵, 나이키","total_cost_usd":0.0125,
+ "usage":{"input_tokens":10,"cache_creation_input_tokens":90,"cache_read_input_tokens":400,"output_tokens":50},
+ "modelUsage":{"claude-test":{"costUSD":0.0125}}}
+JSON
+"""
+
 QS = QuestionSet(
     industry="러닝",
     brand="데모 러닝샵",
@@ -70,7 +78,7 @@ def test_cli_run_with_fake_claude(tmp_path, monkeypatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     fake = bin_dir / "claude"
-    fake.write_text('#!/bin/sh\necho "질문: $2"\necho "추천: 데모 러닝샵, 나이키"\n', encoding="utf-8")
+    fake.write_text(FAKE_CLAUDE, encoding="utf-8")
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.chdir(tmp_path)
@@ -78,6 +86,9 @@ def test_cli_run_with_fake_claude(tmp_path, monkeypatch):
     md = next(Path("reports").glob("*.md")).read_text(encoding="utf-8")
     assert "100.0%" in md and "| Claude (claude -p) |" in md
     assert len(next(Path("runs").glob("*.jsonl")).read_text(encoding="utf-8").splitlines()) == 2
+    # AI 사용량: 질문 2개 × (입력 10+90, 캐시 400, 출력 50, $0.0125)
+    assert "## AI 사용량" in md and "| 2 | 200 (800) | 100 | $0.0250 |" in md
+    assert "구독" in md
 
 
 def test_cli_run_without_claude(tmp_path, monkeypatch, capsys):

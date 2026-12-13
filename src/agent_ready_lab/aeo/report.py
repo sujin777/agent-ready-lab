@@ -5,6 +5,8 @@ from __future__ import annotations
 import html
 from typing import Any
 
+from .usage import fmt_cost
+
 
 def _rank(r: dict[str, Any]) -> str:
     if r["error"]:
@@ -33,6 +35,19 @@ def markdown(result: dict[str, Any], title: str | None = None) -> str:
         lines.append(
             f"| {ag} | {s['mention_rate']}% | {s['mentioned']}/{s['answered']} | {s['avg_rank'] or '-'} | {top} |"
         )
+    if result.get("usage"):
+        lines += [
+            "",
+            "## AI 사용량",
+            "",
+            "| 에이전트 | 호출 | 입력 토큰 (캐시 읽기) | 출력 토큰 | 비용 | 과금 방식 |",
+            "|---|---|---|---|---|---|",
+        ]
+        for u in result["usage"]:
+            lines.append(
+                f"| {u['agent']} | {u['calls']} | {u['input']:,} ({u['cached']:,}) | {u['output']:,} | "
+                f"{fmt_cost(u)} | {u['billing']} |"
+            )
     lines += ["", "## 질문별 결과", ""]
     for ag in result["agents"]:
         lines += [f"### {ag}", "", "| 질문 | 결과 | 언급된 이름 |", "|---|---|---|"]
@@ -79,8 +94,23 @@ def to_html(result: dict[str, Any], title: str | None = None) -> str:
         )
     out.append(
         "</table><p class='meta'>언급률: 우리 이름이 답에 나온 질문의 비율. 평균 순위: 답에 나온 이름들 "
-        "가운데 우리가 몇 번째로 나왔는지.</p><h2>질문별 결과</h2>"
+        "가운데 우리가 몇 번째로 나왔는지.</p>"
     )
+    if result.get("usage"):
+        out.append(
+            "<h2>AI 사용량</h2><table><tr><th>에이전트</th><th>호출</th><th>입력 토큰 (캐시 읽기)</th>"
+            "<th>출력 토큰</th><th>비용</th><th>과금 방식</th></tr>"
+        )
+        for u in result["usage"]:
+            out.append(
+                f"<tr><td>{e(u['agent'])}</td><td>{u['calls']}</td><td>{u['input']:,} ({u['cached']:,})</td>"
+                f"<td>{u['output']:,}</td><td>{e(fmt_cost(u))}</td><td>{e(u['billing'])}</td></tr>"
+            )
+        out.append(
+            "</table><p class='meta'>비용은 각 서비스가 알려 준 값 또는 입력한 단가로 계산한 값입니다. "
+            "구독제로 쓴 Claude Code 사용분은 API 정가로 환산한 금액이며 따로 청구되지 않습니다.</p>"
+        )
+    out.append("<h2>질문별 결과</h2>")
     for ag in result["agents"]:
         out.append(f"<h3>{e(ag)}</h3><table><tr><th>질문</th><th>결과</th><th>언급된 이름 / 답 일부</th></tr>")
         for r in (r for r in result["rows"] if r["agent"] == ag):

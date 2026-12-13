@@ -24,7 +24,9 @@ def _orders(store: Store) -> int:
         return 0
     for o in orders:
         items = ", ".join(f"{i['name']} {i['size']} x{i['quantity']}" for i in o["items"])
-        print(f"{o['id']}  [{o['status']}]  {won(o['total'])}  {o['created_at']}  {items}")
+        act = o.get("agent_activity")
+        who = f"  ← {act['agent']} 요청 {act['requests']}회" if act else ""
+        print(f"{o['id']}  [{o['status']}]  {won(o['total'])}  {o['created_at']}  {items}{who}")
     return 0
 
 
@@ -41,6 +43,12 @@ def _stats(store: Store) -> int:
     print("\n많이 검색한 말:")
     for q, n in s["top_queries"] or [("-", 0)]:
         print(f"  {pad(q, 30)} {n}")
+    confirmed_acts = [
+        o["agent_activity"] for o in store.state["orders"].values() if o["status"] == "확정" and o.get("agent_activity")
+    ]
+    if confirmed_acts:
+        avg = sum(a["requests"] for a in confirmed_acts) / len(confirmed_acts)
+        print(f"\n확정 주문 {len(confirmed_acts)}건의 주문당 평균 에이전트 요청: {avg:.1f}회")
     f = s["funnel"]
     print(
         f"\n전환 흐름: 검색 {f['search_products']} → 담기 {f['add_to_cart']} "
@@ -76,6 +84,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "confirm":
             o = store.confirm(args.order_id)
             print(f"주문 {o['id']} 확정 완료 ({won(o['total'])}). 재고를 차감했습니다.")
+            act = o.get("agent_activity")
+            if act:
+                print(f"이 주문의 AI 에이전트 사용량: {agentlog.describe_activity(act)}")
+            else:
+                print("이 주문의 AI 에이전트 사용량: 기록 없음")
         elif args.cmd == "cancel":
             o = store.cancel(args.order_id)
             print(f"주문 {o['id']} 취소했습니다.")

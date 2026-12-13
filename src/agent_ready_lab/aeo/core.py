@@ -45,6 +45,14 @@ class Answer:
     text: str
     ts: str = field(default_factory=lambda: datetime.now(UTC).astimezone().isoformat(timespec="seconds"))
     error: str = ""
+    # AI 사용량. 예전 결과 파일에는 없으므로 기본값을 둔다.
+    provider: str = ""
+    model: str = ""
+    billing: str = ""  # api(사용량 과금) / subscription(구독, 금액은 API 환산) / local(로컬 모델, 0원)
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cached_tokens: int = 0
+    cost_usd: float | None = None  # 모르면 None (단가 미설정)
 
 
 def save_answers(path: Path, answers: list[Answer]) -> None:

@@ -68,7 +68,16 @@ demo-shop confirm ORD-XXXXXX
 demo-shop stats
 ```
 
-`stats`는 에이전트별 요청 수, 도구별 호출 수, 많이 검색한 말, 전환 흐름(검색 → 담기 → 주문서 → 확정)을 보여 줍니다. "에이전트 연결 앱"의 대시보드 기능을 미리 체험하는 것입니다. 연락처·이름·주소는 로그에 남기 전에 가립니다.
+`confirm`으로 주문을 결재(확정)하면 **그 주문을 만들기까지 에이전트가 쓴 사용량**이 함께 나옵니다.
+
+```text
+주문 ORD-D2AC7C 확정 완료 (148,000원). 재고를 차감했습니다.
+이 주문의 AI 에이전트 사용량: 에이전트 claude-code · 요청 5회 (검색 2, 담기 2, 주문서 1) · 검색어: 겨울 러닝 재킷 / 기모 타이츠 · 소요 3초
+```
+
+같은 에이전트의 직전 주문 이후부터 이번 주문서까지 매장에 보낸 요청을 셉니다. 매장은 손님 쪽 에이전트가 쓴 토큰·요금을 볼 수 없으므로 "매장에 보낸 요청" 기준입니다. `orders`에도 주문마다 에이전트와 요청 수가 표시됩니다.
+
+`stats`는 에이전트별 요청 수, 도구별 호출 수, 많이 검색한 말, 전환 흐름(검색 → 담기 → 주문서 → 확정), 확정 주문당 평균 에이전트 요청 수를 보여 줍니다. "에이전트 연결 앱"의 대시보드 기능을 미리 체험하는 것입니다. 연락처·이름·주소는 로그에 남기 전에 가립니다.
 
 ### 4) 차단·허용 정책 실험
 
@@ -116,7 +125,7 @@ aeo copy running-shoes my-shop.yaml
 
 `my-shop.yaml`을 열어 `brand`(진단할 실제 매장 이름), `aliases`(다른 표기), `competitors`(경쟁사), `questions`(고객이 실제로 할 법한 질문)를 고칩니다. 기본 제공 질문 파일은 `aeo list`로 볼 수 있습니다 (`running-shoes`, `dermatology`).
 
-### 2) Claude에게 자동으로 묻기
+### 2) Claude에게 자동으로 묻기 (API 키 불필요)
 
 ```bash
 aeo run my-shop.yaml --web
@@ -127,7 +136,45 @@ aeo run my-shop.yaml --web
 - `--limit 3`으로 앞의 몇 개만 먼저 시험해 볼 수 있습니다.
 - 결과는 지금 폴더의 `runs/`(원본 답)와 `reports/`(HTML·Markdown 리포트)에 저장됩니다.
 
-### 3) ChatGPT·제미나이·뮤즈·네이버 답은 직접 붙여 넣기
+### 3) 다른 AI로 묻기: ChatGPT API, 로컬 모델
+
+| `--provider` | 무엇으로 묻나 | 필요한 것 | 비용 |
+|---|---|---|---|
+| `claude-cli` (기본) | 설치된 Claude Code | 로그인된 `claude` | 구독 사용량 (리포트에는 API 정가 환산 금액 표시) |
+| `openai` | OpenAI 호환 API | `OPENAI_API_KEY` 환경 변수, `--model` | 사용한 만큼 과금 |
+| `ollama` | 내 컴퓨터의 로컬 모델 ([Ollama](https://ollama.com)) | Ollama 실행, `--model` | 0원 |
+
+```bash
+aeo run my-shop.yaml --provider openai --model gpt-4o-mini --price-in 0.15 --price-out 0.6 --max-cost 1
+```
+
+```bash
+aeo run my-shop.yaml --provider ollama --model llama3.1
+```
+
+- `--price-in` / `--price-out`: 입력·출력 단가 (USD / 100만 토큰). 요금은 자주 바뀌므로 기본값이 없습니다. 각 서비스 요금표에서 확인해 넣으세요. 넣지 않으면 토큰 수만 기록합니다. (위 예시 단가는 형식을 보여 주기 위한 값입니다.)
+- `--base-url`: 다른 OpenAI 호환 서비스 주소. `--api-key-env`: 키가 든 환경 변수 이름.
+- `--web`은 `claude-cli`에서만 동작합니다.
+
+### 4) AI 사용량과 비용
+
+진단을 돌릴 때마다 **토큰 수와 비용**이 질문별로 출력되고, 리포트의 "AI 사용량" 표와 누적 장부(`~/.agent-ready-lab/usage.jsonl`)에 남습니다.
+
+```bash
+aeo usage --month 2026-12 --by model
+```
+
+| 옵션 | 내용 |
+|---|---|
+| `--max-cost 0.5` | 이번 실행 비용이 0.5달러에 도달하면 남은 질문은 묻지 않음 |
+| `--model haiku` | Claude Code에서 더 저렴한 모델로 묻기 |
+| `aeo usage --by provider\|model\|agent\|run\|billing` | 누적 사용량을 기준별로 합계 |
+
+과금 방식은 세 가지로 구분해 보여 줍니다: **사용량 과금(API)** 은 실제 청구 금액, **구독**은 API 정가로 환산한 참고 금액(따로 청구되지 않음), **로컬 모델**은 0원.
+
+> 실측 예 (2026-12-13, 질문 2개, API 정가 환산): 기본 모델 $0.21, `--model haiku` $0.006. Claude Code는 매번 긴 기본 지시문을 함께 보내므로 짧은 질문도 1회 수만 토큰이 듭니다. 대량 진단은 저렴한 모델이나 API·로컬 모델을 쓰고, 최종 확인만 상위 모델로 하세요.
+
+### 5) ChatGPT·제미나이·뮤즈·네이버 앱 답은 직접 붙여 넣기
 
 다른 서비스는 이용약관상 자동 질의가 허용되지 않을 수 있으므로, 앱에서 직접 묻고 답을 붙여 넣는 방식을 씁니다.
 
@@ -141,7 +188,7 @@ aeo template my-shop.yaml --agents "ChatGPT,Gemini,메타 뮤즈,네이버" --ou
 aeo import my-shop.yaml answers.csv
 ```
 
-### 4) 여러 결과를 한 리포트로 합치기
+### 6) 여러 결과를 한 리포트로 합치기
 
 ```bash
 aeo report my-shop.yaml runs/20261213-1042-우리가게.jsonl runs/20261213-1100-우리가게-manual.jsonl
@@ -182,7 +229,8 @@ uv run ruff check .
 | `src/agent_ready_lab/shop/store.py` | 쇼핑몰 로직 (검색, 장바구니, 주문, 사람 승인) |
 | `src/agent_ready_lab/shop/server.py` | MCP 서버 (도구 8개, 차단·허용 정책, 요청 로그) |
 | `src/agent_ready_lab/shop/catalog.json` | 데모 매장·상품 데이터 |
-| `src/agent_ready_lab/aeo/` | 질문 실행, 언급 분석, 리포트 |
+| `src/agent_ready_lab/aeo/` | 질문 실행(claude-cli·OpenAI 호환·Ollama), 언급 분석, 리포트 |
+| `src/agent_ready_lab/aeo/usage.py` | AI 사용량 누적 장부와 집계 |
 | `src/agent_ready_lab/aeo/questions/` | 업종별 기본 질문 세트 |
 
 ## 라이선스

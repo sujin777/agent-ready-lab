@@ -237,6 +237,10 @@ class Store:
             ),
         }
 
+    def attach_activity(self, order_id: str, activity: dict[str, Any]) -> None:
+        self.order(order_id)["agent_activity"] = activity
+        self.save()
+
     def order(self, order_id: str) -> dict[str, Any]:
         o = self.state["orders"].get(order_id.strip().upper())
         if not o:
