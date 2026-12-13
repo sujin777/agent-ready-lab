@@ -1,0 +1,34 @@
+[project]
+name = "agent-ready-lab"
+version = "0.1.0"
+description = "로컬 실험실: 에이전트 연결 데모 쇼핑몰(MCP) + 에이전트 노출 진단(AEO)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+    "mcp>=2.3,<3",
+    "pyyaml>=6",
+]
+
+[project.scripts]
+demo-shop = "agent_ready_lab.shop.cli:main"
+aeo = "agent_ready_lab.aeo.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_ready_lab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
